@@ -2,6 +2,8 @@
 
 把照片或截图压到 App、网站要求的文件大小以内。整个工具只有一个 HTML 文件，打开后可离线使用，无需安装依赖。所有图片和 ZIP 都在本地浏览器中生成。
 
+[在线使用](https://2562771185.github.io/image-compressor/) · 默认每张不超过 **500 KB**，保持原格式。点击「重置」可恢复默认设置。
+
 [下载项目 ZIP](https://github.com/2562771185/image-compressor/archive/refs/heads/main.zip) 后解压，双击 **index.html** 即可。也可以在 [index.html](./index.html) 文件页点击 **Download raw file** 单独下载。
 
 ![图片压缩操作界面](docs/preview.png)
@@ -35,3 +37,7 @@
 - 重新编码可能丢失拍摄信息等元数据。工具不会覆盖本地原文件。
 - 浏览器的编码能力和内存限制各不相同。如果无法导出 WebP，可改选 JPG 或 PNG。超大图片或大量文件建议分批处理。
 - HTML 内嵌全部样式、脚本和插图，不使用外部库、字体或服务。修改后可直接用浏览器重新打开文件。
+
+## 许可证
+
+[MIT](./LICENSE)
