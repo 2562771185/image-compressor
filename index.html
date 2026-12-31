@@ -1,0 +1,728 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; base-uri 'none'; form-action 'none'">
+<title>图片压缩 · Image Compressor</title>
+<style>
+:root {
+  --accent: slateblue;
+  --pale: color-mix(in srgb, mediumslateblue 9%, white);
+  --ink: color-mix(in srgb, midnightblue 36%, black);
+  --muted: color-mix(in srgb, slategray 85%, midnightblue);
+  --line: color-mix(in srgb, lightsteelblue 40%, white);
+  font: 15px/1.55 system-ui, "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: var(--ink);
+  background: ghostwhite;
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body, h1, h2, p, fieldset, ul { margin: 0 }
+body { min-height: 100vh; background: radial-gradient(ellipse at 50% 35%, var(--pale), transparent 65%) }
+button, input, select, a { font: inherit; color: inherit; border: none; background: none; padding: 0; min-width: 0 }
+button, a, select, .toggle, #resize { cursor: pointer; touch-action: manipulation }
+button, a { font-weight: 550; text-decoration: none; white-space: nowrap; transition: .16s }
+button:disabled, input:disabled, select:disabled { cursor: default; opacity: .55 }
+:focus-visible { outline: 3px solid mediumpurple; outline-offset: 3px }
+.shell { width: min(1060px, 92%); margin: auto }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 12px }
+header { background: white; border-bottom: 1px solid var(--line) }
+nav { min-height: 72px }
+.brand { font-size: 20px; font-weight: 750; letter-spacing: -.7px }
+.mark { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 11px; background: linear-gradient(140deg, mediumslateblue, slateblue); transform: rotate(-5deg) }
+.mark span { width: 22px; height: 18px; border: 2px solid white; border-radius: 5px; position: relative; overflow: hidden }
+.mark span::before, .mark span::after { content: ""; position: absolute; background: white }
+.mark span::before { width: 4px; height: 4px; border-radius: 50%; left: 3px; top: 2px }
+.mark span::after { inset: 4px 0 0; clip-path: polygon(0 100%, 32% 43%, 48% 66%, 74% 7%, 100% 56%, 100% 100%) }
+.links { gap: 24px; font-size: 14px }
+.links a { gap: 7px; padding-left: 23px; border-left: 1px solid var(--line) }
+.plain { color: var(--muted); font-size: 14px; padding: 5px 0 }
+.accent, a:hover, .plain:hover { color: var(--accent) }
+.intro { text-align: center; padding: clamp(32px, 6vh, 74px) 0 34px }
+h1 { font-size: clamp(32px, 4.5vw, 44px); letter-spacing: .02em; line-height: 1.3; font-weight: 800 }
+.intro p { font-size: 16px; color: var(--muted); margin-top: 10px }
+.workspace { display: grid; grid-template-columns: 1.6fr 1fr; gap: 24px }
+.card, dialog { background: white; border: 1px solid var(--line); box-shadow: 0 12px 36px rgb(25 25 112 / 5%); border-radius: 22px; min-width: 0; padding: 26px 28px }
+.files { display: flex; padding: 14px }
+#drop {
+  flex: 1; min-height: 430px; padding: 24px 0; border-radius: 15px;
+  display: flex; align-items: center; flex-direction: column; justify-content: center;
+  border: 2px dashed color-mix(in srgb, mediumslateblue 40%, white);
+  background: radial-gradient(ellipse at center, ghostwhite 30%, transparent 85%),
+              radial-gradient(var(--line) .9px, transparent 1px) center / 19px 19px ghostwhite;
+}
+.dragging .files, .dragging #drop { background: var(--pale); border-color: var(--accent) }
+.photos { width: min(74%, 286px); margin-bottom: 16px }
+.photo { filter: drop-shadow(0 5px 7px rgb(25 25 112 / 18%)) }
+h2 { font-size: 20px; line-height: 1.4 }
+#drop h2 { font-size: 23px }
+#drop p { margin: 8px 0 24px; font-size: 14px; color: var(--muted) }
+.primary { display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--accent); color: white; border-radius: 12px; font-size: 16px; min-height: 50px; padding: 0 22px; box-shadow: 0 5px 12px rgb(106 90 205 / 16%) }
+.primary:hover:enabled { background: darkslateblue; transform: translateY(-1px) }
+#choose { min-width: 182px }
+#choose span { font-size: 22px; font-weight: 400 }
+#drop small { margin-top: 17px }
+small, .privacy, #details { color: var(--muted); font-size: 13px }
+kbd { background: white; border: 1px solid var(--line); padding: 1px 5px; border-radius: 5px; font: 12px system-ui }
+form { display: flex; flex-direction: column }
+.toolbar { padding-bottom: 17px; border-bottom: 1px solid var(--line) }
+fieldset { padding: 21px 0 25px; border: none; min-width: 0; flex: 1 }
+label { font-size: 15px; font-weight: 600 }
+.field { width: 100%; min-height: 46px; border: 1px solid lightsteelblue; border-radius: 10px; padding: 0 13px; margin-top: 9px; background: white }
+.field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--pale); outline: none }
+.field input { flex: 1; height: 44px; outline: none; font-size: 16px }
+.field select { border-left: 1px solid var(--line); padding: 0 6px 0 14px }
+.field select:focus-visible { outline: none }
+.presets { display: flex; gap: 8px; margin: 11px 0 22px }
+.presets button, .views button { flex: 1; padding: 6px 0; font-size: 13px; font-weight: 500; border: 1px solid var(--line); border-radius: 8px }
+button[aria-pressed="true"], .presets button:hover:enabled { background: var(--pale); border-color: var(--accent); color: var(--accent) }
+#format {
+  appearance: none; padding-right: 36px; font-size: 16px;
+  background: linear-gradient(45deg, transparent 46%, currentColor 47% 66%, transparent 67%) right 19px center / 6px 6px no-repeat,
+              linear-gradient(-45deg, transparent 46%, currentColor 47% 66%, transparent 67%) right 15px center / 6px 6px no-repeat;
+}
+#tip { display: block; margin-top: 8px }
+.toggle { margin-top: 23px }
+#resize { appearance: none; margin: 0; padding: 3px; background: lightsteelblue; border-radius: 22px; width: 40px; height: 23px }
+#resize::before { content: ""; display: block; width: 17px; height: 17px; border-radius: 50%; background: white; transition: transform .18s }
+#resize:checked { background: var(--accent) }
+#resize:checked::before { transform: translateX(17px) }
+.privacy { padding: 26px 0; text-align: center }
+#queue { width: 100%; display: flex; flex-direction: column; padding: 12px 10px }
+#counter { color: var(--accent) }
+#list { overflow-y: auto; max-height: 420px; flex: 1 1 auto; padding: 0; list-style: none }
+li.row { padding: 16px 0; border-bottom: 1px solid var(--line) }
+.info { flex: 1; min-width: 0 }
+.info strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.thumb { flex: none; border-radius: 9px; overflow: hidden; background: ghostwhite }
+.thumb img { display: block; width: 62px; height: 62px; object-fit: cover }
+.remove, .close { font-size: 23px; line-height: 1; padding: 4px }
+.result { color: var(--muted); font-size: 13px }
+.done { color: seagreen }
+.error { color: firebrick }
+.summary { font-size: 14px; margin-top: 20px }
+#saveAll { font-size: 14px; min-height: 40px; padding: 0 15px }
+#notice { position: fixed; left: 50%; transform: translateX(-50%); bottom: 20px; width: max-content; max-width: 92%; background: var(--ink); color: white; border-radius: 12px; padding: 12px 24px }
+dialog { color: inherit; width: min(92%, 540px) }
+dialog::backdrop { background: rgb(0 0 30 / 42%) }
+ol { padding-left: 22px; margin-bottom: 0 }
+ol li { padding: 6px 0 }
+#viewer { width: min(94%, 820px); text-align: center }
+.views { margin: 16px auto; max-width: 240px }
+#preview { display: block; width: 100%; height: 54vh; object-fit: contain; background: repeating-conic-gradient(ghostwhite 0 25%, white 0 50%) 0 / 24px 24px }
+#details { margin-top: 16px }
+@media (max-width: 850px) {
+  .workspace { grid-template-columns: 1.2fr 1fr; gap: 16px }
+  form.card { padding: 20px }
+  .presets { gap: 5px }
+  .brand { font-size: 18px }
+}
+@media (max-width: 720px) {
+  .shell { width: min(92%, 530px) }
+  .workspace { grid-template-columns: 100% }
+  nav { min-height: 60px }
+  .links, .brand { gap: 8px; font-size: 14px }
+  .mark { width: 30px; height: 30px; border-radius: 9px }
+  .links a { padding-left: 9px; gap: 3px }
+  .intro { padding: 24px 0 }
+  .intro p { font-size: 14px; margin-top: 5px }
+  .card { border-radius: 18px }
+  .files { padding: 9px }
+  #drop { min-height: 0; padding: 16px 0 22px }
+  .photos { width: 194px; margin-bottom: 8px }
+  #drop h2, h2 { font-size: 18px }
+  #drop p { margin: 6px 0 16px; font-size: 13px }
+  #drop small { display: none }
+  #choose { min-height: 44px }
+  .toolbar { padding-bottom: 12px }
+  fieldset { padding: 15px 0 20px }
+  #queue { padding: 7px }
+  li.row { gap: 7px; font-size: 14px }
+  .thumb img { width: 44px; height: 44px }
+  .info small, .result, .privacy { font-size: 12px }
+  .summary { flex-wrap: wrap; margin-top: 14px }
+}
+@media (max-width: 380px) {
+  .brand { font-size: 13px; gap: 5px }
+  .links, .plain { font-size: 12px }
+  .links a span { display: none }
+  .presets button { font-size: 12px }
+  .close, .remove { font-size: 21px }
+}
+</style>
+</head>
+<body>
+<header>
+  <nav class="row shell">
+    <strong class="brand row"><span class="mark" aria-hidden="true"><span></span></span>Image Compressor</strong>
+    <div class="row links">
+      <button id="help" class="plain">使用说明</button>
+      <a class="row" href="https://github.com/2562771185/image-compressor" target="_blank" rel="noopener noreferrer">GitHub <span aria-hidden="true">↗</span></a>
+    </div>
+  </nav>
+</header>
+<main class="shell">
+  <div class="intro">
+    <h1>图片压缩</h1>
+    <p>按目标大小批量压缩，轻松满足上传限制</p>
+  </div>
+  <div class="workspace">
+    <section class="card files" aria-label="图片列表">
+      <input hidden multiple type="file" accept="image/png,image/jpeg,image/webp,.jpg,.jpeg,.png,.webp" id="picker">
+      <div id="drop">
+        <svg class="photos" viewBox="0 0 316 176" fill="none" aria-hidden="true">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="royalblue"/><stop offset=".56" stop-color="lightskyblue"/><stop offset="1" stop-color="lightcyan"/>
+    </linearGradient>
+    <linearGradient id="water" x2="0" y2="1">
+      <stop stop-color="paleturquoise"/><stop offset="1" stop-color="dodgerblue"/>
+    </linearGradient>
+    <linearGradient id="sunset" x2=".4" y2="1">
+      <stop stop-color="coral"/><stop offset="1" stop-color="lemonchiffon"/>
+    </linearGradient>
+    <clipPath id="frame"><rect width="114" height="91" rx="6"/></clipPath>
+    <path id="pine" d="M0 0l-4 10h2l-5 9h3l-5 10H9L4 19h3l-5-9h2Z"/>
+    <rect id="paper" x="-6" y="-6" width="126" height="107" fill="white" rx="10"/>
+    <path id="star" d="M0-11Q1-1 10 0Q1 1 0 11Q-1 1-10 0Q-1-1 0-11"/>
+  </defs>
+  <path d="M12 110Q-1 80 29 89C58 98 21 147 56 148M254 29C275-6 314 38 291 48S284 9 312 11" stroke="mediumslateblue" opacity=".5" stroke-width="1.7" stroke-linecap="round" stroke-dasharray="4 6"/>
+  <g transform="translate(42 54) rotate(-15 57 45)" class="photo">
+    <use href="#paper"/>
+    <g clip-path="url(#frame)">
+      <rect width="114" height="91" fill="url(#sunset)"/>
+      <circle cx="25" cy="29" r="13" fill="lemonchiffon"/>
+      <path fill="lightsalmon" d="M0 66L33 35L66 62L114 23V91H0Z"/>
+      <path fill="tomato" d="M0 47Q26 53 62 83L114 43V91H0Z"/>
+      <path fill="crimson" opacity=".55" d="M0 86Q65 48 114 60V91H0Z"/>
+    </g>
+  </g>
+  <g transform="translate(161 53) rotate(15 57 45)" class="photo">
+    <use href="#paper"/>
+    <g clip-path="url(#frame)">
+      <rect width="114" height="91" fill="mediumturquoise"/>
+      <path d="M75 39a7 7 0 0 1 5-8a10 10 0 0 1 19 1a6 6 0 0 1 7 7Z" fill="white" opacity=".88"/>
+      <path fill="palegreen" d="M0 65Q58 32 114 52V91H0Z"/>
+      <path fill="mediumseagreen" d="M0 45Q68 37 114 89V91H0Z"/>
+      <path fill="teal" d="M0 90Q78 72 114 55V91H0Z"/>
+    </g>
+  </g>
+  <g transform="translate(94 27) scale(1.12)" class="photo">
+    <use href="#paper"/>
+    <g clip-path="url(#frame)">
+      <rect width="114" height="91" fill="url(#sky)"/>
+      <circle cx="82" cy="25" r="12" fill="gold"/>
+      <path fill="white" d="M6 26a5 5 0 0 1 7-5a8 8 0 0 1 15 0a6 6 0 0 1 9 5ZM91 39a5 5 0 0 1 5-4a6 6 0 0 1 11 0a4 4 0 0 1 5 4Z" opacity=".92"/>
+      <path fill="cornflowerblue" d="M0 65L29 36L56 57L74 40L98 62L114 49V69H0Z"/>
+      <path fill="slateblue" d="M8 69L52 19L93 69Z"/>
+      <path fill="darkslateblue" d="M52 19L93 69H62L65 60L55 46L58 44Z"/>
+      <path fill="white" d="M35 38L52 19L70 41L57 34L52 39L46 33Z"/>
+      <path fill="lavender" d="M52 19L70 41L57 34L55 36Z"/>
+      <path fill="midnightblue" opacity=".6" d="M0 48L34 62L58 67L88 57L114 39V70H0Z"/>
+      <path fill="url(#water)" d="M0 66H114V91H0Z"/>
+      <path stroke="white" opacity=".75" d="M43 69H67M64 72H80M28 72H45M52 75H69M33 79H54M61 84H82"/>
+      <g fill="midnightblue">
+        <path d="M0 66L41 80L61 91H0ZM114 61L84 77L66 79L114 87Z"/>
+        <use href="#pine" x="7" y="41"/><use href="#pine" x="17" y="53"/>
+        <use href="#pine" transform="translate(29 61) scale(.65)"/>
+        <use href="#pine" transform="translate(107 43) scale(.92)"/>
+        <use href="#pine" transform="translate(97 56) scale(.6)"/>
+      </g>
+    </g>
+  </g>
+  <use href="#star" fill="mediumslateblue" transform="translate(57 24) scale(1.15)"/>
+  <use href="#star" fill="orange" transform="translate(286 117)"/>
+  <use href="#star" fill="mediumpurple" transform="translate(241 21) scale(.68)"/>
+  <circle cx="31" cy="43" r="3" fill="orange"/><circle cx="174" cy="157" r="3" fill="cornflowerblue"/>
+</svg>
+        <h2>拖放图片到这里</h2>
+        <p>支持 JPG、PNG、WebP，可批量添加</p>
+        <button id="choose" class="primary"><span aria-hidden="true">＋</span> 选择图片</button>
+        <small>或按 <kbd id="key">Ctrl</kbd> + <kbd>V</kbd> 粘贴图片</small>
+      </div>
+      <div id="queue" hidden>
+        <div class="row toolbar">
+          <h2>已添加 <span id="counter"></span></h2>
+          <div class="row">
+            <button id="add" class="plain accent">＋ 继续添加</button>
+            <button id="clear" class="plain">清空</button>
+          </div>
+        </div>
+        <ul id="list"></ul>
+        <div class="row summary">
+          <span id="stats" role="status"></span>
+          <button id="saveAll" class="primary" hidden></button>
+        </div>
+      </div>
+    </section>
+    <form class="card" id="settings">
+      <div class="row toolbar">
+        <h2>压缩设置</h2>
+        <button type="reset" class="plain" id="reset">重置</button>
+      </div>
+      <fieldset>
+        <div class="row">
+          <label for="size">目标大小</label>
+          <small>每张不超过</small>
+        </div>
+        <div class="field row">
+          <input id="size" type="number" required inputmode="decimal" min="0.001" step="any" placeholder="输入大小">
+          <select id="unit" aria-label="大小单位"><option value="1000">KB</option><option value="1000000">MB</option></select>
+        </div>
+        <div class="presets" id="presets">
+          <button type="button" data-kb="100">100 KB</button>
+          <button type="button" data-kb="200">200 KB</button>
+          <button type="button" data-kb="500">500 KB</button>
+          <button type="button" data-kb="1000">1 MB</button>
+        </div>
+        <label for="format">输出格式</label>
+        <select class="field" id="format" required>
+          <option value="" disabled selected>请选择格式</option>
+          <option value="original">保持原格式</option>
+          <option value="image/jpeg">JPG</option>
+          <option value="image/webp">WebP</option>
+          <option value="image/png">PNG</option>
+        </select>
+        <small id="tip" hidden></small>
+        <label class="row toggle" for="resize">
+          限制最长边
+          <input type="checkbox" role="switch" id="resize" aria-controls="edgeField">
+        </label>
+        <div class="field row" id="edgeField" hidden>
+          <input type="number" id="edge" aria-label="最长边像素" placeholder="输入像素值" min="1" step="1" required disabled>
+          <span>px</span>
+        </div>
+      </fieldset>
+      <button class="primary" type="submit" id="start">开始压缩</button>
+    </form>
+  </div>
+  <p class="privacy">图片仅在你的浏览器内处理，不会上传到服务器</p>
+  <p id="notice" role="alert" hidden></p>
+</main>
+<template id="item">
+  <li class="row">
+    <button class="thumb"><img alt=""></button>
+    <div class="info">
+      <strong></strong>
+      <small></small>
+      <div class="result"></div>
+    </div>
+    <a class="accent" hidden>下载</a>
+    <button class="remove plain" aria-label="移除">×</button>
+  </li>
+</template>
+<dialog id="guide">
+  <div class="row toolbar"><h2>使用说明</h2><button class="plain close" aria-label="关闭">×</button></div>
+  <ol>
+    <li>选择、拖入或粘贴静态 JPG、PNG、WebP 图片。动态图片请先转成静态图片。</li>
+    <li>按网站要求设置每张图片的大小上限。1 KB = 1,000 字节，1 MB = 1,000 KB。</li>
+    <li>选择输出格式。照片可选 JPG，透明背景可选 PNG 或 WebP。转 JPG 时透明区域会变白。</li>
+    <li>如有尺寸要求，可限制最长边。压缩时会保持比例，必要时缩小尺寸。PNG 主要靠缩小尺寸减小文件。</li>
+    <li>点击「开始压缩」，再点缩略图查看效果。可逐张下载或打包下载。满足所有条件的原图会原样保留，包括原有元数据。</li>
+  </ol>
+</dialog>
+<dialog id="viewer">
+  <div class="row toolbar"><h2>图片预览</h2><button class="plain close" aria-label="关闭">×</button></div>
+  <div class="row views"><button id="before">原图</button><button id="after">压缩后</button></div>
+  <img id="preview" alt="图片预览"><p id="details"></p>
+</dialog>
+<script>
+'use strict';
+const formats = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+
+async function inspect(file) {
+  const header = new DataView(await file.slice(0, 30).arrayBuffer());
+  if (header.byteLength < 12) return;
+  if (header.getUint16(0) === 0xffd8) return 'image/jpeg';
+  if (header.getUint32(0) === 0x52494646 && header.getUint32(8) === 0x57454250) {
+    // Extended WebP stores its animation flag in the VP8X header.
+    if (header.byteLength > 20 && header.getUint32(12) === 0x56503858 && (header.getUint8(20) & 2)) {
+      throw new Error('暂不支持动态 WebP，请选择静态图片');
+    }
+    return 'image/webp';
+  }
+  if (header.getUint32(0) !== 0x89504e47 || header.getUint32(4) !== 0x0d0a1a0a) return;
+  // An animated PNG must have an acTL chunk before the first IDAT.
+  for (let offset = 8; offset + 12 <= file.size;) {
+    const chunk = new DataView(await file.slice(offset, offset + 8).arrayBuffer());
+    const type = chunk.getUint32(4);
+    if (type === 0x6163544c) throw new Error('暂不支持动态 PNG，请选择静态图片');
+    if (type === 0x49444154) return 'image/png';
+    offset += chunk.getUint32(0) + 12;
+  }
+}
+
+function encode(canvas, type, quality) {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(blob => {
+      if (!blob) reject(new Error('编码失败，请减小最长边或换一张图片'));
+      else if (blob.type !== type) reject(new Error('浏览器不支持此输出格式，请换一种格式'));
+      else resolve(blob);
+    }, type, quality);
+  });
+}
+
+// Try to keep the current resolution. If it fits, refine quality within the byte budget.
+async function fitQuality(canvas, type, limit) {
+  if (type === 'image/png') return encode(canvas, type);
+  let low = 0.45, high = 0.96;
+  const top = await encode(canvas, type, high);
+  if (top.size <= limit) return top;
+  let best = await encode(canvas, type, low);
+  if (best.size > limit) return best;
+  for (let i = 0; i < 7 && best.size < limit * 0.99; i++) {
+    const mid = (low + high) / 2;
+    const candidate = await encode(canvas, type, mid);
+    if (candidate.size <= limit) {
+      best = candidate;
+      low = mid;
+    } else high = mid;
+  }
+  return best;
+}
+
+async function compress(item, { limit, format, maxEdge }) {
+  const { file, type, url, width, height } = item;
+  const output = format || type;
+  const longest = Math.max(width, height);
+  let edge = Math.min(longest, maxEdge);
+  if (output === type && file.size <= limit && edge === longest) {
+    return { blob: file, width, height, type, original: true };
+  }
+  const image = new Image();
+  image.src = url;
+  await image.decode();
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  try {
+    while (edge >= 1) {
+      canvas.width = Math.max(1, Math.round(width * edge / longest));
+      canvas.height = Math.max(1, Math.round(height * edge / longest));
+      if (output === 'image/jpeg') {
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const blob = await fitQuality(canvas, output, limit);
+      if (blob.size <= limit) {
+        return { blob, width: canvas.width, height: canvas.height, type: output };
+      }
+      if (edge === 1) break;
+      // File size roughly scales with pixel count. Always resample from the original.
+      edge = Math.max(1, Math.floor(edge * Math.min(0.95, Math.sqrt(limit / blob.size) * 0.97)));
+    }
+    throw new Error('目标太小，请提高大小上限');
+  } finally {
+    canvas.width = canvas.height = 0;
+  }
+}
+// The images are already compressed. Store each file verbatim in a UTF-8 ZIP.
+const crcTable = Uint32Array.from({ length: 256 }, (_, byte) => {
+  let value = byte;
+  for (let i = 0; i < 8; i++) value = (value >>> 1) ^ ((value & 1) ? 0xedb88320 : 0);
+  return value;
+});
+
+async function zipFiles(files) {
+  const parts = [], directory = [];
+  let offset = 0, directorySize = 0;
+  const tooLarge = new Error('文件过多或过大，请分批下载');
+  if (files.length >= 65535) throw tooLarge;
+  for (const { name, blob } of files) {
+    const bytes = new TextEncoder().encode(name);
+    if (bytes.length > 65535 || offset + blob.size + 30 + bytes.length >= 0xffffffff) throw tooLarge;
+    let crc = 0xffffffff;
+    for (const byte of new Uint8Array(await blob.arrayBuffer())) {
+      crc = (crc >>> 8) ^ crcTable[(crc ^ byte) & 255];
+    }
+    const local = new DataView(new ArrayBuffer(30));
+    local.setUint32(0, 0x04034b50, true);
+    local.setUint16(4, 20, true);
+    local.setUint16(6, 0x800, true);
+    const now = new Date();
+    local.setUint16(10, (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1), true);
+    local.setUint16(12, ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate(), true);
+    local.setUint32(14, ~crc, true);
+    local.setUint32(18, blob.size, true);
+    local.setUint32(22, blob.size, true);
+    local.setUint16(26, bytes.length, true);
+    parts.push(local, bytes, blob);
+
+    const header = new DataView(new ArrayBuffer(46));
+    header.setUint32(0, 0x02014b50, true);
+    header.setUint16(4, 20, true);
+    new Uint8Array(header.buffer, 6, 26).set(new Uint8Array(local.buffer, 4));
+    header.setUint32(42, offset, true);
+    directory.push(header, bytes);
+    directorySize += 46 + bytes.length;
+    offset += 30 + bytes.length + blob.size;
+  }
+  if (offset + directorySize >= 0xffffffff) throw tooLarge;
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true);
+  end.setUint16(8, files.length, true);
+  end.setUint16(10, files.length, true);
+  end.setUint32(12, directorySize, true);
+  end.setUint32(16, offset, true);
+  return new Blob([...parts, ...directory, end], { type: 'application/zip' });
+}
+const $ = id => document.getElementById(id);
+const items = [];
+let busy = false;
+let noticeTimer;
+
+function notify(message) {
+  clearTimeout(noticeTimer);
+  $('notice').textContent = message;
+  $('notice').hidden = false;
+  noticeTimer = setTimeout(() => $('notice').hidden = true, 4200);
+}
+
+function sizeText(bytes) {
+  if (bytes < 1000) return bytes + ' B';
+  const divisor = bytes >= 1000000 ? 1000000 : 1000;
+  return Number((bytes / divisor).toFixed(2)) + (divisor === 1000 ? ' KB' : ' MB');
+}
+
+function describe(image) {
+  const { width, height, type } = image;
+  return width + ' × ' + height + ' · ' + formats[type].toUpperCase() + ' · ' + sizeText((image.blob || image.file).size);
+}
+
+function setBusy(value) {
+  busy = value;
+  $('settings').querySelector('fieldset').disabled = value;
+  for (const button of document.querySelectorAll('#start, #reset, #choose, #clear, #add, #saveAll, .remove')) {
+    button.disabled = value;
+  }
+}
+
+function summary() {
+  $('queue').hidden = !items.length;
+  $('drop').hidden = !!items.length;
+  $('counter').textContent = items.length;
+  const done = items.filter(item => item.output);
+  const pending = items.filter(item => !item.output && item.type && !item.error).length;
+  const failed = items.filter(item => item.error).length;
+  const statuses = [];
+  if (done.length) statuses.push(done.length + ' 张已完成');
+  if (pending) statuses.push(pending + ' 张待处理');
+  if (failed) statuses.push(failed + ' 张失败');
+  $('stats').textContent = statuses.join(' · ');
+  $('saveAll').hidden = !done.length;
+  $('saveAll').textContent = done.length === 1 ? '下载图片' : '打包下载 ZIP';
+  $('start').textContent = pending || !done.length ? '开始压缩' : '重新压缩';
+}
+
+function clearResult(item) {
+  if (item.output) URL.revokeObjectURL(item.output.url);
+  item.output = null;
+  if (item.type) item.error = null;
+  item.link.hidden = true;
+  item.link.removeAttribute('href');
+  item.status.textContent = item.error || '待压缩';
+  item.status.className = item.error ? 'result error' : 'result';
+}
+
+function remove(item) {
+  clearResult(item);
+  URL.revokeObjectURL(item.url);
+  item.row.remove();
+  items.splice(items.indexOf(item), 1);
+  summary();
+}
+
+function showPreview(item) {
+  function display(output) {
+    const image = output ? item.output : item;
+    $('preview').src = image.url;
+    $('details').textContent = describe(image) + '（' + (image.blob || image.file).size.toLocaleString() + ' 字节）';
+    $('before').setAttribute('aria-pressed', !output);
+    $('after').setAttribute('aria-pressed', output);
+  }
+  $('before').onclick = () => display(false);
+  $('after').onclick = () => display(true);
+  $('after').hidden = !item.output;
+  display(!!item.output);
+  $('viewer').showModal();
+}
+
+async function addFiles(files) {
+  if (!files.length || busy) return;
+  setBusy(true);
+  try {
+    for (const file of files) {
+      const row = $('item').content.firstElementChild.cloneNode(true);
+      const thumb = row.querySelector('.thumb');
+      const item = { file, row, link: row.querySelector('a'), status: row.querySelector('.result') };
+      row.querySelector('strong').textContent = file.name;
+      row.querySelector('.remove').disabled = true;
+      row.querySelector('.remove').onclick = () => remove(item);
+      thumb.disabled = true;
+      item.status.textContent = '正在读取…';
+      items.push(item);
+      $('list').append(row);
+      summary();
+      try {
+        const type = await inspect(file);
+        if (!type) throw new Error('请选择静态 JPG、PNG 或 WebP 图片');
+        item.url = URL.createObjectURL(file);
+        const img = thumb.querySelector('img');
+        img.src = item.url;
+        await img.decode().catch(() => { throw new Error('无法读取图片，请检查文件是否损坏'); });
+        Object.assign(item, { type, width: img.naturalWidth, height: img.naturalHeight });
+        row.querySelector('small').textContent = describe(item);
+        thumb.disabled = false;
+        thumb.setAttribute('aria-label', '预览 ' + file.name);
+        thumb.onclick = () => showPreview(item);
+      } catch (error) {
+        item.error = error.message;
+        thumb.hidden = true;
+      }
+      clearResult(item);
+    }
+  } finally {
+    setBusy(false);
+    summary();
+  }
+}
+
+function syncSettings() {
+  const limit = Number($('size').value) * Number($('unit').value);
+  for (const preset of $('presets').children) {
+    preset.setAttribute('aria-pressed', limit === Number(preset.dataset.kb) * 1000);
+  }
+  $('edgeField').hidden = $('edge').disabled = !$('resize').checked;
+  const tip = {
+    'image/jpeg': '透明区域将变为白色。',
+    'image/png': '保留透明背景，主要通过缩小尺寸减小文件。',
+    'image/webp': '部分浏览器不支持导出 WebP。'
+  }[$('format').value];
+  $('tip').hidden = !tip;
+  $('tip').textContent = tip || '';
+  items.forEach(clearResult);
+  summary();
+}
+
+function uniqueName(file, output, used) {
+  const stem = file.name.replace(/\.[^.]+$/, '').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_') || 'image';
+  const suffix = output.original ? '' : '-compressed';
+  let name, i = 1;
+  do {
+    name = stem + suffix + (i === 1 ? '' : '-' + i) + '.' + formats[output.type];
+    i++;
+  } while (used.has(name.toLowerCase()));
+  used.add(name.toLowerCase());
+  return name;
+}
+
+$('settings').onsubmit = async event => {
+  event.preventDefault();
+  if (busy) return;
+  const valid = items.filter(item => item.type);
+  if (!valid.length) return notify('请先添加可处理的图片');
+  const options = {
+    limit: Math.floor(Number($('size').value) * Number($('unit').value)),
+    maxEdge: $('resize').checked ? Number($('edge').value) : Infinity,
+    format: $('format').value === 'original' ? '' : $('format').value
+  };
+  $('notice').hidden = true;
+  const names = new Set();
+  setBusy(true);
+  valid.forEach(clearResult);
+  $('saveAll').hidden = true;
+  try {
+    for (const [index, item] of valid.entries()) {
+      $('stats').textContent = '正在压缩 ' + (index + 1) + ' / ' + valid.length;
+      $('start').textContent = '压缩中…';
+      item.status.textContent = '正在压缩…';
+      try {
+        const output = await compress(item, options);
+        output.name = uniqueName(item.file, output, names);
+        output.url = URL.createObjectURL(output.blob);
+        item.output = output;
+        item.link.href = output.url;
+        item.link.download = output.name;
+        item.link.hidden = false;
+        const saved = Math.round(100 * (1 - output.blob.size / item.file.size));
+        item.status.textContent = output.original ? '已达标，保留原图' :
+          describe(output) + (saved > 0 ? ' · 节省 ' + Math.min(99, saved) + '%' : '');
+        item.status.className = 'result done';
+      } catch (error) {
+        item.error = error.message || '压缩失败，请尝试其他设置';
+        item.status.textContent = item.error;
+        item.status.className = 'result error';
+      }
+    }
+  } finally {
+    setBusy(false);
+    summary();
+  }
+};
+
+$('saveAll').onclick = async () => {
+  const done = items.filter(item => item.output);
+  if (done.length === 1) return done[0].link.click();
+  setBusy(true);
+  $('saveAll').textContent = '打包中…';
+  try {
+    const zip = await zipFiles(done.map(item => item.output));
+    const link = document.createElement('a');
+    link.download = 'images.zip';
+    link.href = URL.createObjectURL(zip);
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+  } catch (error) {
+    notify(error.message || '打包失败，请逐张下载');
+  } finally {
+    setBusy(false);
+    summary();
+  }
+};
+
+$('choose').onclick = $('add').onclick = () => $('picker').click();
+$('picker').onchange = () => {
+  addFiles([...$('picker').files]);
+  $('picker').value = '';
+};
+$('clear').onclick = () => [...items].forEach(remove);
+$('settings').oninput = syncSettings;
+$('settings').onreset = () => setTimeout(syncSettings, 0);
+$('presets').onclick = event => {
+  const kb = event.target.dataset.kb;
+  if (!kb) return;
+  $('unit').value = kb === '1000' ? '1000000' : '1000';
+  $('size').value = kb === '1000' ? 1 : kb;
+  syncSettings();
+};
+$('help').onclick = () => $('guide').showModal();
+for (const button of document.querySelectorAll('.close')) button.onclick = () => button.closest('dialog').close();
+$('viewer').onclose = () => {
+  $('preview').removeAttribute('src');
+  $('before').onclick = $('after').onclick = null;
+};
+if (/Mac|iPhone|iPad/.test(navigator.platform)) $('key').textContent = '⌘';
+document.addEventListener('dragover', event => {
+  event.preventDefault();
+  if (!busy) document.body.classList.add('dragging');
+});
+document.addEventListener('dragleave', event => {
+  if (!event.relatedTarget) document.body.classList.remove('dragging');
+});
+document.addEventListener('drop', event => {
+  event.preventDefault();
+  document.body.classList.remove('dragging');
+  addFiles([...event.dataTransfer.files]);
+});
+document.addEventListener('paste', event => {
+  if (event.clipboardData.files.length) {
+    event.preventDefault();
+    addFiles([...event.clipboardData.files]);
+  }
+});
+syncSettings();
+</script>
+</body>
+</html>
